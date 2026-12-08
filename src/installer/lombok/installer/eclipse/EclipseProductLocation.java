@@ -204,12 +204,7 @@ public final class EclipseProductLocation extends IdeLocation {
 						fis.close();
 					}
 					
-					FileOutputStream fos = new FileOutputStream(eclipseIniPath[i]);
-					try {
-						fos.write(newContents.toString().getBytes());
-					} finally {
-						fos.close();
-					}
+					writeIni(eclipseIniPath[i], newContents.toString());
 				} catch (IOException e) {
 					throw new UninstallException("Cannot uninstall lombok from " + name + generateWriteErrorMessage(), e);
 				}
@@ -262,6 +257,37 @@ public final class EclipseProductLocation extends IdeLocation {
 		
 		return ", probably because this installer does not have the access rights.\n" +
 		"Try re-running the installer with administrative privileges" + osSpecificError;
+	}
+	
+	/**
+	 * Detects if the eclipse is part of a flatpak app, based on the directory layout
+	 */
+	private static boolean isFlatpak(File ini) throws IOException {
+		for (File f = ini.getCanonicalFile(); f != null; f = f.getParentFile()) {
+			if (f.getName().equals("files") && new File(f.getParentFile(), "metadata").isFile()) return true;
+		}
+		return false;
+	}
+	
+	/**
+	 * Writes eclipse.ini. Flatpak hardlinks app files to its repository, so for flatpak the file is replaced instead of overwritten.
+	 */
+	private static void writeIni(File ini, String contents) throws IOException {
+		boolean flatpak = isFlatpak(ini);
+		File target = flatpak ? File.createTempFile("eclipse", ".ini", ini.getParentFile()) : ini;
+		FileOutputStream fos = new FileOutputStream(target);
+		try {
+			fos.write(contents.getBytes());
+		} finally {
+			fos.close();
+		}
+		if (flatpak) {
+			target.setReadable(true, false);
+			if (!target.renameTo(ini)) {
+				target.delete();
+				throw new IOException("Cannot replace " + ini);
+			}
+		}
 	}
 	
 	/**
@@ -362,7 +388,9 @@ public final class EclipseProductLocation extends IdeLocation {
 				}
 				
 				String pathPrefix;
-				if (fullPathRequired) {
+				if (isFlatpak(eclipseIniPath[i])) { // adjusted for the sandboxed filesystem
+					pathPrefix = "/app/eclipse/";
+				} else if (fullPathRequired) {
 					pathPrefix = lombokJar.getParentFile().getCanonicalPath() + File.separator;
 				} else {
 					pathPrefix = pathToLombokJarPrefix[i];
@@ -373,12 +401,7 @@ public final class EclipseProductLocation extends IdeLocation {
 				newContents.append(String.format(
 					"-javaagent:%s", pathPrefix + "lombok.jar")).append(OS_NEWLINE);
 				
-				FileOutputStream fos = new FileOutputStream(eclipseIniPath[i]);
-				try {
-					fos.write(newContents.toString().getBytes());
-				} finally {
-					fos.close();
-				}
+				writeIni(eclipseIniPath[i], newContents.toString());
 				installSucceeded = true;
 			} catch (IOException e) {
 				throw new InstallException("Cannot install lombok at " + name + generateWriteErrorMessage(), e);
