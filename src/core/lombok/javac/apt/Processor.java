@@ -83,9 +83,9 @@ public class Processor extends AbstractProcessor {
 	
 	private String writeFile(String data) throws IOException {
 		File file = File.createTempFile("lombok-processor-report-", ".txt");
-		OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(file));
-		writer.write(data);
-		writer.close();
+		try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(file))) {
+			writer.write(data);
+		}
 		return "Report written to '" + file.getCanonicalPath() + "'\n";
 	}
 
