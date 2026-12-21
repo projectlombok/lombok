@@ -2418,7 +2418,7 @@ public class JavacHandlerUtil {
 			if (forceAddReturn) {
 				newJavadoc = addReturnsThisIfNeeded(newJavadoc);
 			}
-			Javac.setDocComment(cu, to, newJavadoc);
+			Javac.setDocComment(cu, to, newJavadoc, from.get());
 		} catch (Exception ignore) {}
 	}
 	
@@ -2427,7 +2427,7 @@ public class JavacHandlerUtil {
 			JCCompilationUnit cu = ((JCCompilationUnit) from.top().get());
 			String methodComment = Javac.getDocComment(cu, from.get());
 			String newJavadoc = addReturnsThisIfNeeded(getParamJavadoc(methodComment, paramName));
-			Javac.setDocComment(cu, to, newJavadoc);
+			Javac.setDocComment(cu, to, newJavadoc, from.get());
 		} catch (Exception ignore) {}
 	}
 	

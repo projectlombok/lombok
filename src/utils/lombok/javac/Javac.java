@@ -316,8 +316,26 @@ public class Javac {
 		return JavadocOps_8.validateJavadoc(dc, tree);
 	}
 	
-	@SuppressWarnings("unchecked")
+	/**
+	 * Returns true if {@code tree} has a Markdown doc comment ({@code ///}, JEP 467; JDK23+).
+	 */
+	public static boolean isMarkdownDocComment(JCCompilationUnit cu, JCTree tree) {
+		Object dc = getDocComments(cu);
+		return instanceOfDocCommentTable(dc) && JavadocOps_8.isMarkdown(dc, tree);
+	}
+	
+	/**
+	 * Sets the doc comment of {@code node}. If it already has one, its style (traditional or Markdown) is kept.
+	 */
 	public static void setDocComment(JCCompilationUnit cu, JCTree node, String javadoc) {
+		setDocComment(cu, node, javadoc, node);
+	}
+	
+	/**
+	 * Sets the doc comment of {@code node}, in the style (traditional or Markdown) of the doc comment on {@code styleSource}; traditional if that has none.
+	 */
+	@SuppressWarnings("unchecked")
+	public static void setDocComment(JCCompilationUnit cu, JCTree node, String javadoc, JCTree styleSource) {
 		if (javadoc == null) return;
 		Object dc = getDocComments(cu);
 		if (dc instanceof Map) {
@@ -326,7 +344,7 @@ public class Javac {
 		}
 		
 		if (instanceOfDocCommentTable(dc)) {
-			JavadocOps_8.setJavadoc(dc, node, javadoc);
+			JavadocOps_8.setJavadoc(dc, node, javadoc, styleSource);
 			return;
 		}
 	}
@@ -349,9 +367,15 @@ public class Javac {
 			return javadoc == null || javadoc.getText() == null || (javadoc.getSourcePos(0) >= 0 && hasParseableDocComment(dct, node));
 		}
 		
-		static void setJavadoc(Object dc, JCTree node, String javadoc) {
+		static boolean isMarkdown(Object dc, JCTree node) {
+			Comment javadoc = ((DocCommentTable) dc).getComment(node);
+			return javadoc != null && "JAVADOC_LINE".equals(javadoc.getStyle().name());
+		}
+		
+		static void setJavadoc(Object dc, JCTree node, String javadoc, JCTree styleSource) {
 			DocCommentTable dct = (DocCommentTable) dc;
-			Comment newCmt = createJavadocComment(javadoc, node);
+			Comment original = dct.getComment(styleSource);
+			Comment newCmt = createJavadocComment(javadoc, node, original == null ? COMMENT_STYLE : original.getStyle());
 			dct.putComment(node, newCmt);
 		}
 		
@@ -369,7 +393,7 @@ public class Javac {
 			return Permit.invokeSneaky(Permit.permissiveGetMethod(DocCommentTable.class, "getCommentTree", JCTree.class), dct, node) != null;
 		}
 		
-		private static Comment createJavadocComment(final String text, final JCTree field) {
+		private static Comment createJavadocComment(final String text, final JCTree field, final CommentStyle style) {
 			return new Comment() {
 				@Override public String getText() {
 					return text;
@@ -384,7 +408,7 @@ public class Javac {
 				}
 				
 				@Override public CommentStyle getStyle() {
-					return COMMENT_STYLE;
+					return style;
 				}
 				
 				@Override public boolean isDeprecated() {

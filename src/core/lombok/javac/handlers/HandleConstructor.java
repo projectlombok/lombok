@@ -494,6 +494,8 @@ public class HandleConstructor {
 		JCCompilationUnit cu = ((JCCompilationUnit) typeNode.top().get());
 		String constructorJavadoc = getConstructorJavadocHeader(typeNode.getName());
 		boolean fieldDescriptionAdded = false;
+		// Markdown allows HTML and javadoc tags, but a traditional comment can't hold Markdown; so one Markdown field makes the whole comment Markdown.
+		JCTree styleSource = null;
 		for (JavacNode fieldNode : fields) {
 			String paramName = removePrefixFromField(fieldNode).toString();
 			String fieldJavadoc = getDocComment(cu, fieldNode.get());
@@ -503,12 +505,13 @@ public class HandleConstructor {
 				paramJavadoc = "@param " + paramName;
 			} else {
 				fieldDescriptionAdded = true;
+				if (isMarkdownDocComment(cu, fieldNode.get())) styleSource = fieldNode.get();
 			}
 			
 			constructorJavadoc = addJavadocLine(constructorJavadoc, paramJavadoc);
 		}
 		if (fieldDescriptionAdded) {
-			setDocComment(cu, constructor, constructorJavadoc);
+			setDocComment(cu, constructor, constructorJavadoc, styleSource);
 		}
 	}
 }
