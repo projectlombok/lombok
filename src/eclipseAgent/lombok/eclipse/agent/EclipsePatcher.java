@@ -512,7 +512,7 @@ public class EclipsePatcher implements AgentLauncher.AgentLaunchable {
 	}
 
 	private static void patchSetGeneratedFlag(ScriptManager sm) {
-		sm.addScriptIfWitness(OSGI_TYPES, ScriptBuilder.addField()
+		sm.addScript(ScriptBuilder.addField()
 				.targetClass("org.eclipse.jdt.internal.compiler.ast.ASTNode")
 				.fieldName("$generatedBy")
 				.fieldType("Lorg/eclipse/jdt/internal/compiler/ast/ASTNode;")
