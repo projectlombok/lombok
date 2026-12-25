@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2009-2018 The Project Lombok Authors.
+ * Copyright (C) 2009-2026 The Project Lombok Authors.
  * 
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -29,8 +29,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
@@ -40,16 +42,21 @@ import javax.tools.Diagnostic;
 import lombok.core.AlreadyHandledAnnotations;
 import lombok.core.AnnotationValues.AnnotationValueDecodeFail;
 import lombok.core.HandlerPriority;
+import lombok.core.LombokInternalAliasing;
 import lombok.core.SpiLoadUtil;
 import lombok.core.TypeLibrary;
 import lombok.core.TypeResolver;
 import lombok.core.configuration.ConfigurationKeysLoader;
+import lombok.core.debug.DebugHandlers;
 import lombok.javac.handlers.JavacHandlerUtil;
 
 import com.sun.source.util.Trees;
 import com.sun.tools.javac.tree.JCTree;
 import com.sun.tools.javac.tree.JCTree.JCAnnotation;
 import com.sun.tools.javac.tree.JCTree.JCCompilationUnit;
+import com.sun.tools.javac.tree.JCTree.JCFieldAccess;
+import com.sun.tools.javac.tree.JCTree.JCIdent;
+import com.sun.tools.javac.tree.TreeScanner;
 
 /**
  * This class tracks 'handlers' and knows how to invoke them for any given AST node.
@@ -128,6 +135,56 @@ public class HandlerLibrary {
 	
 	private SortedSet<Long> priorities;
 	private SortedSet<Long> prioritiesRequiringResolutionReset;
+	private Set<Long> prioritiesWithVisitors;
+	private Map<Long, Set<String>> simpleNamesPerPriority;
+	
+	private static String lastSegment(String name) {
+		return name.substring(Math.max(name.lastIndexOf('.'), name.lastIndexOf('$')) + 1);
+	}
+	
+	/**
+	 * Cheaply determines if building a {@link JavacAST} for {@code unit} at {@code priority} could possibly lead to any handler running.
+	 *
+	 * Returns {@code true} if a visitor runs at this level, or if the compilation unit contains any annotation whose simple name matches
+	 * an annotation handled at this level. This is conservative: {@code true} does not mean a handler will run, but {@code false} guarantees none will.
+	 */
+	public boolean mightHaveWorkAt(JCCompilationUnit unit, long priority) {
+		if (prioritiesWithVisitors.contains(priority)) return true;
+		Set<String> names = simpleNamesPerPriority.get(priority);
+		if (names == null || names.isEmpty()) return false;
+		AnnotationNameScanner scanner = new AnnotationNameScanner(names);
+		try {
+			scanner.scan(unit);
+		} catch (Throwable t) {
+			// Unexpected tree shape for this javac version; fall back to 'yes, there might be work'.
+			return true;
+		}
+		return scanner.found;
+	}
+	
+	private static class AnnotationNameScanner extends TreeScanner {
+		private final Set<String> names;
+		boolean found;
+	
+		AnnotationNameScanner(Set<String> names) {
+			this.names = names;
+		}
+	
+		@Override public void scan(JCTree tree) {
+			if (!found) super.scan(tree);
+		}
+	
+		@Override public void visitAnnotation(JCAnnotation tree) {
+			JCTree type = tree.annotationType;
+			String name;
+			if (type instanceof JCIdent) name = ((JCIdent) type).name.toString();
+			else if (type instanceof JCFieldAccess) name = ((JCFieldAccess) type).name.toString();
+			else name = null;
+	
+			if (name == null || names.contains(lastSegment(name))) found = true;
+			// No super call needed
+		}
+	}
 	
 	public SortedSet<Long> getPriorities() {
 		return priorities;
@@ -140,18 +197,30 @@ public class HandlerLibrary {
 	private void calculatePriorities() {
 		SortedSet<Long> set = new TreeSet<Long>();
 		SortedSet<Long> resetNeeded = new TreeSet<Long>();
+		Set<Long> withVisitors = new HashSet<Long>();
+		Map<Long, Set<String>> simpleNames = new HashMap<Long, Set<String>>();
 		for (List<AnnotationHandlerContainer<?>> containers : annotationHandlers.values()) {
 			for (AnnotationHandlerContainer<?> container : containers) {
 				set.add(container.getPriority());
 				if (container.isResolutionResetNeeded()) resetNeeded.add(container.getPriority());
+				
+				Set<String> names = simpleNames.get(container.getPriority());
+				if (names == null) simpleNames.put(container.getPriority(), names = new HashSet<String>());
+				String fqn = container.annotationClass.getName();
+				names.add(lastSegment(fqn));
+				Collection<String> aliases = LombokInternalAliasing.REVERSE_ALIASES.get(fqn);
+				if (aliases != null) for (String alias : aliases) names.add(lastSegment(alias));
 			}
 		}
 		for (VisitorContainer container : visitorHandlers) {
 			set.add(container.getPriority());
+			withVisitors.add(container.getPriority());
 			if (container.isResolutionResetNeeded()) resetNeeded.add(container.getPriority());
 		}
 		this.priorities = Collections.unmodifiableSortedSet(set);
 		this.prioritiesRequiringResolutionReset = Collections.unmodifiableSortedSet(resetNeeded);
+		this.prioritiesWithVisitors = withVisitors;
+		this.simpleNamesPerPriority = simpleNames;
 	}
 	
 	/**
@@ -179,6 +248,7 @@ public class HandlerLibrary {
 	private static void loadAnnotationHandlers(HandlerLibrary lib, Trees trees) throws IOException {
 		//No, that seemingly superfluous reference to JavacAnnotationHandler's classloader is not in fact superfluous!
 		for (JavacAnnotationHandler handler : SpiLoadUtil.findServices(JavacAnnotationHandler.class, JavacAnnotationHandler.class.getClassLoader())) {
+			if (DebugHandlers.shouldSkip(handler.getClass())) continue;
 			handler.setTrees(trees);
 			Class<? extends Annotation> annotationClass = handler.getAnnotationHandledByThisHandler();
 			AnnotationHandlerContainer<?> container = new AnnotationHandlerContainer(handler, annotationClass);
@@ -194,6 +264,7 @@ public class HandlerLibrary {
 	private static void loadVisitorHandlers(HandlerLibrary lib, Trees trees) throws IOException {
 		//No, that seemingly superfluous reference to JavacASTVisitor's classloader is not in fact superfluous!
 		for (JavacASTVisitor visitor : SpiLoadUtil.findServices(JavacASTVisitor.class, JavacASTVisitor.class.getClassLoader())) {
+			if (DebugHandlers.shouldSkip(visitor.getClass())) continue;
 			visitor.setTrees(trees);
 			lib.visitorHandlers.add(new VisitorContainer(visitor));
 		}

@@ -247,7 +247,7 @@ public class EclipseProductLocationProvider implements IdeLocationProvider {
 	private List<String> getSourceDirsOnWindowsWithDriveLetters() {
 		List<String> driveLetters = asList("C");
 		try {
-			driveLetters = OsUtils.getDrivesOnWindows();
+//			driveLetters = OsUtils.getDrivesOnWindows();
 		} catch (Throwable ignore) {
 			ignore.printStackTrace();
 		}
