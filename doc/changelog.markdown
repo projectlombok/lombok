@@ -2,6 +2,7 @@ Lombok Changelog
 ----------------
 
 ### v1.18.49 "Edgy Guinea Pig"
+* PERFORMANCE Several performance enhancements, especially when files don't contain any lombok annotations
 * BUGFIX: `@SuperBuilder` now works properly when your class names contain non-ASCII characters. [#3857](https://github.com/projectlombok/lombok/issues/4070)
 
 ### v1.18.48 (September 1st, 2026)
