@@ -47,6 +47,7 @@ import lombok.core.SpiLoadUtil;
 import lombok.core.TypeLibrary;
 import lombok.core.TypeResolver;
 import lombok.core.configuration.ConfigurationKeysLoader;
+import lombok.core.debug.DebugHandlers;
 import lombok.javac.handlers.JavacHandlerUtil;
 
 import com.sun.source.util.Trees;
@@ -247,6 +248,7 @@ public class HandlerLibrary {
 	private static void loadAnnotationHandlers(HandlerLibrary lib, Trees trees) throws IOException {
 		//No, that seemingly superfluous reference to JavacAnnotationHandler's classloader is not in fact superfluous!
 		for (JavacAnnotationHandler handler : SpiLoadUtil.findServices(JavacAnnotationHandler.class, JavacAnnotationHandler.class.getClassLoader())) {
+			if (DebugHandlers.shouldSkip(handler.getClass())) continue;
 			handler.setTrees(trees);
 			Class<? extends Annotation> annotationClass = handler.getAnnotationHandledByThisHandler();
 			AnnotationHandlerContainer<?> container = new AnnotationHandlerContainer(handler, annotationClass);
@@ -262,6 +264,7 @@ public class HandlerLibrary {
 	private static void loadVisitorHandlers(HandlerLibrary lib, Trees trees) throws IOException {
 		//No, that seemingly superfluous reference to JavacASTVisitor's classloader is not in fact superfluous!
 		for (JavacASTVisitor visitor : SpiLoadUtil.findServices(JavacASTVisitor.class, JavacASTVisitor.class.getClassLoader())) {
+			if (DebugHandlers.shouldSkip(visitor.getClass())) continue;
 			visitor.setTrees(trees);
 			lib.visitorHandlers.add(new VisitorContainer(visitor));
 		}
