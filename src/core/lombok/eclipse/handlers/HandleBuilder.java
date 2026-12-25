@@ -75,6 +75,8 @@ import org.eclipse.jdt.internal.compiler.lookup.MethodScope;
 import org.eclipse.jdt.internal.compiler.lookup.TypeConstants;
 import org.eclipse.jdt.internal.compiler.lookup.TypeIds;
 
+import java.lang.annotation.ElementType;
+
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Builder.ObtainVia;
@@ -333,7 +335,7 @@ public class HandleBuilder extends EclipseAnnotationHandler<Builder> {
 				bfd.rawName = fieldNode.getName().toCharArray();
 				bfd.name = removePrefixFromField(fieldNode);
 				bfd.builderFieldName = bfd.name;
-				bfd.annotations = copyAnnotations(fd, findCopyableAnnotations(fieldNode));
+				bfd.annotations = copyAnnotations(fd, findCopyableAnnotations(fieldNode, ElementType.PARAMETER));
 				bfd.type = fd.type;
 				bfd.singularData = getSingularData(fieldNode, ast, annInstance.setterPrefix());
 				bfd.originalFieldNode = fieldNode;
@@ -498,7 +500,7 @@ public class HandleBuilder extends EclipseAnnotationHandler<Builder> {
 				BuilderFieldData bfd = new BuilderFieldData();
 				Argument arg = (Argument) param.get();
 				
-				Annotation[] copyableAnnotations = findCopyableAnnotations(param);
+				Annotation[] copyableAnnotations = findCopyableAnnotations(param, ElementType.PARAMETER);
 				
 				bfd.rawName = arg.name;
 				bfd.name = arg.name;
