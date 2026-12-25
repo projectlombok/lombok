@@ -2,6 +2,7 @@ Lombok Changelog
 ----------------
 
 ### v1.18.49 "Edgy Guinea Pig"
+* ENHANCEMENT: put IDE's without lombok first in the installer list [#4127](https://github.com/projectlombok/lombok/pull/4127)
 * IMPROVEMENT: The installer now detects the Eclipse flatpak (`org.eclipse.Java`).
 * PERFORMANCE Several performance enhancements, especially when files don't contain any lombok annotations.
 * BUGFIX: `@SuperBuilder` now works properly when your class names contain non-ASCII characters. [#3857](https://github.com/projectlombok/lombok/issues/4070)
