@@ -40,7 +40,7 @@ import lombok.spi.Provides;
  * Handles the {@code lombok.core.PrintAST} annotation for javac.
  */
 @Provides
-@HandlerPriority(536870912) // 2^29; this handler is customarily run at the very end.
+@HandlerPriority(value = 536870912, debug = true) // 2^29; this handler is customarily run at the very end.
 public class HandlePrintAST extends JavacAnnotationHandler<PrintAST> {
 	@Override public void handle(AnnotationValues<PrintAST> annotation, JCAnnotation ast, JavacNode annotationNode) {
 		PrintStream stream = System.out;
