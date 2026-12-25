@@ -1,0 +1,5 @@
+java files in this directory are:
+
+1. Compiled with a target compiler platform (such as ecj, or javac - which one, and which version, depends on which test you run)
+2. Executed with -ea enabled
+3. The test succeeds if compilation succeeds with no errors or warnings, and execution succeeds without exceptions.
