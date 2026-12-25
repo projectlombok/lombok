@@ -40,9 +40,16 @@ public class HandleBuilderDefault extends EclipseAnnotationHandler<Builder.Defau
 		EclipseNode annotatedField = annotationNode.up();
 		if (annotatedField.getKind() != Kind.FIELD) return;
 		EclipseNode classWithAnnotatedField = annotatedField.up();
-		if (!hasAnnotation(Builder.class, classWithAnnotatedField) && !hasAnnotation("lombok.experimental.Builder", classWithAnnotatedField)
-				&& !hasAnnotation(SuperBuilder.class, classWithAnnotatedField) && !hasAnnotation("lombok.experimental.SuperBuilder", classWithAnnotatedField)) {
+		if (!classHasBuilderOrSuperBuilder(classWithAnnotatedField)) {
 			annotationNode.addWarning("@Builder.Default requires @Builder or @SuperBuilder on the class for it to mean anything.");
 		}
+	}
+	
+	private static boolean classHasBuilderOrSuperBuilder(EclipseNode classNode) {
+		return hasAnnotation(Builder.class, classNode)
+				|| hasAnnotation("lombok.experimental.Builder", classNode)
+				|| hasAnnotation(SuperBuilder.class, classNode)
+				|| hasAnnotation("lombok.SuperBuilder", classNode)
+				|| hasAnnotation("lombok.experimental.SuperBuilder", classNode);
 	}
 }
