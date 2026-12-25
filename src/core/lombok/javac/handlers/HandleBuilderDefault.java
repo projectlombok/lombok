@@ -43,8 +43,7 @@ public class HandleBuilderDefault extends JavacAnnotationHandler<Builder.Default
 		JavacNode annotatedField = annotationNode.up();
 		if (annotatedField.getKind() != Kind.FIELD) return;
 		JavacNode classWithAnnotatedField = annotatedField.up();
-		if (!hasAnnotation(Builder.class, classWithAnnotatedField) && !hasAnnotation("lombok.experimental.Builder", classWithAnnotatedField)
-				&& !hasAnnotation(SuperBuilder.class, classWithAnnotatedField) && !hasAnnotation("lombok.experimental.SuperBuilder", classWithAnnotatedField)) {
+		if (!classHasBuilderOrSuperBuilder(classWithAnnotatedField)) {
 			annotationNode.addWarning("@Builder.Default requires @Builder or @SuperBuilder on the class for it to mean anything.");
 			deleteAnnotationIfNeccessary(annotationNode, Builder.Default.class);
 		}
@@ -58,5 +57,13 @@ public class HandleBuilderDefault extends JavacAnnotationHandler<Builder.Default
 				jfa.selected = newJfaSel;
 			}
 		}
+	}
+	
+	private static boolean classHasBuilderOrSuperBuilder(JavacNode classNode) {
+		return hasAnnotation(Builder.class, classNode)
+				|| hasAnnotation("lombok.experimental.Builder", classNode)
+				|| hasAnnotation(SuperBuilder.class, classNode)
+				|| hasAnnotation("lombok.SuperBuilder", classNode)
+				|| hasAnnotation("lombok.experimental.SuperBuilder", classNode);
 	}
 }
