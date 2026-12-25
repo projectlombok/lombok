@@ -26,6 +26,7 @@ import static lombok.javac.Javac.*;
 import static lombok.javac.JavacTreeMaker.TypeTag.typeTag;
 import static lombok.javac.handlers.JavacHandlerUtil.*;
 
+import java.lang.annotation.ElementType;
 import java.util.ArrayList;
 
 import javax.lang.model.element.Modifier;
@@ -275,7 +276,7 @@ public class HandleBuilder extends JavacAnnotationHandler<Builder> {
 				bfd.rawName = fd.name;
 				bfd.name = removePrefixFromField(fieldNode);
 				bfd.builderFieldName = bfd.name;
-				bfd.annotations = findCopyableAnnotations(fieldNode);
+				bfd.annotations = findCopyableAnnotations(fieldNode, ElementType.PARAMETER);
 				bfd.type = fd.vartype;
 				bfd.singularData = getSingularData(fieldNode, annInstance.setterPrefix());
 				bfd.originalFieldNode = fieldNode;
@@ -442,7 +443,7 @@ public class HandleBuilder extends JavacAnnotationHandler<Builder> {
 				bfd.name = raw.name;
 				bfd.builderFieldName = bfd.name;
 				bfd.rawName = raw.name;
-				bfd.annotations = findCopyableAnnotations(param);
+				bfd.annotations = findCopyableAnnotations(param, ElementType.PARAMETER);
 				bfd.type = raw.vartype;
 				bfd.singularData = getSingularData(param, annInstance.setterPrefix());
 				bfd.originalFieldNode = param;

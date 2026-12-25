@@ -32,6 +32,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
+import java.lang.annotation.ElementType;
+
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -420,7 +422,7 @@ public class HandleConstructor {
 			assigns.add(assignment);
 			long fieldPos = (((long) field.sourceStart) << 32) | field.sourceEnd;
 			Argument parameter = new Argument(fieldName, fieldPos, copyType(field.type, source), Modifier.FINAL);
-			Annotation[] copyableAnnotations = findCopyableAnnotations(fieldNode);
+			Annotation[] copyableAnnotations = findCopyableAnnotations(fieldNode, ElementType.PARAMETER);
 			if (hasNonNullAnnotations(fieldNode)) {
 				Statement nullCheck = generateNullCheck(parameter, sourceNode, null);
 				if (nullCheck != null) nullChecks.add(nullCheck);
@@ -577,7 +579,7 @@ public class HandleConstructor {
 			Annotation[] checkerFramework = null;
 			if (getCheckerFrameworkVersion(type).generateSideEffectFree()) checkerFramework = new Annotation[] { generateNamedAnnotation(source, CheckerFrameworkVersion.NAME__SIDE_EFFECT_FREE) };
 			
-			parameter.annotations = copyAnnotations(source, findCopyableAnnotations(fieldNode), checkerFramework);
+			parameter.annotations = copyAnnotations(source, findCopyableAnnotations(fieldNode, ElementType.PARAMETER), checkerFramework);
 			if (parameter.annotations != null) {
 				parameter.bits |= Eclipse.HasTypeAnnotations;
 				constructor.bits |= Eclipse.HasTypeAnnotations;

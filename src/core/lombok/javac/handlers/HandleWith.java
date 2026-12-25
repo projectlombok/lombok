@@ -27,6 +27,8 @@ import static lombok.javac.handlers.JavacHandlerUtil.*;
 
 import java.util.Collection;
 
+import java.lang.annotation.ElementType;
+
 import lombok.AccessLevel;
 import lombok.ConfigurationKeys;
 import lombok.With;
@@ -221,7 +223,7 @@ public class HandleWith extends JavacAnnotationHandler<With> {
 		
 		JCVariableDecl fieldDecl = (JCVariableDecl) field.get();
 		
-		List<JCAnnotation> copyableAnnotations = findCopyableAnnotations(field);
+		List<JCAnnotation> copyableAnnotations = findCopyableAnnotations(field, ElementType.PARAMETER);
 		
 		Name methodName = field.toName(withName);
 		

@@ -30,6 +30,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
+import java.lang.annotation.ElementType;
+
 import lombok.AccessLevel;
 import lombok.ConfigurationKeys;
 import lombok.With;
@@ -245,7 +247,7 @@ public class HandleWith extends EclipseAnnotationHandler<With> {
 		method.typeParameters = null;
 		method.bits |= ECLIPSE_DO_NOT_TOUCH_FLAG;
 		
-		Annotation[] copyableAnnotations = findCopyableAnnotations(fieldNode);
+		Annotation[] copyableAnnotations = findCopyableAnnotations(fieldNode, ElementType.PARAMETER);
 		
 		if (!makeAbstract) {
 			List<Expression> args = new ArrayList<Expression>();
