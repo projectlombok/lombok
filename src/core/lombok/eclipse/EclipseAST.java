@@ -74,7 +74,7 @@ public class EclipseAST extends AST<EclipseAST, EclipseNode, ASTNode> {
 		clearChanged();
 	}
 	
-	private static volatile boolean skipEclipseWorkspaceBasedFileResolver = false;
+	private static volatile boolean eclipsePlatformWasMissing = false;
 	private static final URI NOT_CALCULATED_MARKER = URI.create("https://projectlombok.org/not/calculated");
 	private URI memoizedAbsoluteFileLocation = NOT_CALCULATED_MARKER;
 	
@@ -109,9 +109,13 @@ public class EclipseAST extends AST<EclipseAST, EclipseNode, ASTNode> {
 		// * VIRTUAL FILES: Sometimes virtual files are created; their location tends to be /FileName.java which cannot be resolved. Optimally speaking we should find the 'source' of the virtual code and use IT for determining lombok.config, but that may not be feasible. If not, can we get at project or at least workspace?
 		// * Either way there are sufficiently many WTF situations, that in case of error, as painful as this is, we should just carry on and not apply lombok.config, though at least if we don't recognize the scenario we should write a log file imploring the user to send us a bunch of feedback on the situation.
 		// Relevant issues: Comment 2 on #683, all of #682
-		if (!skipEclipseWorkspaceBasedFileResolver) {
+		// In ecj, the eclipse platform is never there, and trying to load it for every source file is slow; but, there the file name just works.
+		// In eclipse it can be missing temporarily, so keep trying: File names are workspace paths there, which do not exist on disk as is.
+		if (!eclipsePlatformWasMissing || !exists(fileName)) {
 //			if (Boolean.FALSE) throw new IllegalArgumentException("Here's the alt strat result: " + getAlternativeAbsolutePathDEBUG());
 			try {
+				// The JVM can remember that linking the resolver failed, and then it'd never work again. It does not remember that this failed.
+				Class.forName("org.eclipse.core.resources.ResourcesPlugin");
 				/*if (fileName.startsWith("/") && fileName.indexOf('/', 1) > -1) */
 				try {
 					return EclipseWorkspaceBasedFileResolver.resolve(fileName);
@@ -124,8 +128,10 @@ public class EclipseAST extends AST<EclipseAST, EclipseNode, ASTNode> {
 //						throw new IllegalArgumentException("Path resolution for lombok.config failed. Path: " + fileName + " -- package of this class: " + this.getPackageDeclaration());
 //					} else throw e;
 				}
+			} catch (ClassNotFoundException e) {
+				eclipsePlatformMissing(fileName, e);
 			} catch (NoClassDefFoundError e) {
-				skipEclipseWorkspaceBasedFileResolver = true;
+				eclipsePlatformMissing(fileName, e);
 			}
 		}
 		
@@ -138,6 +144,18 @@ public class EclipseAST extends AST<EclipseAST, EclipseNode, ASTNode> {
 			// This is a temporary workaround while we try and gather all the various exotic shenanigans where lombok.config resolution is not going to work!
 			return null;
 		}
+	}
+	
+	private static void eclipsePlatformMissing(String fileName, Throwable t) {
+		if (!eclipsePlatformWasMissing && !exists(fileName)) {
+			// Not via ProblemReporter: Without the eclipse platform it'd settle on logging to the terminal for the rest of the session.
+			System.err.println("lombok: Cannot locate '" + fileName + "' because the eclipse platform is not available (" + t + "); lombok.config is NOT applied to it.");
+		}
+		eclipsePlatformWasMissing = true;
+	}
+	
+	private static boolean exists(String fileName) {
+		return fileName != null && new File(fileName).exists();
 	}
 	
 //	/** This is ongoing research for issues with lombok.config resolution. */
