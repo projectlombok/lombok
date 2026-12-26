@@ -22,6 +22,7 @@
 package lombok.eclipse;
 
 import static org.junit.Assert.*;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -40,6 +41,9 @@ public class TestEclipseFileLocation {
 	
 	@Test
 	public void workspaceIsUsedOnceThePlatformBecomesReachable() throws Exception {
+		// The ecj test targets run this suite too, without the eclipse platform.
+		assumeTrue(getClass().getResource("/org/eclipse/core/resources/ResourcesPlugin.class") != null);
+		
 		LombokLoader loader = new LombokLoader();
 		Method getAbsoluteFileLocation = loader.loadClass("lombok.eclipse.EclipseAST").getMethod("getAbsoluteFileLocation", CompilationUnitDeclaration.class);
 		
