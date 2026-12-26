@@ -31,6 +31,8 @@ import java.lang.annotation.Target;
  * 
  * This annotation is useful only for those working on Lombok, for example to test if a Lombok handlers is doing its
  * job correctly, or to see what the imagined endresult of a transformation is supposed to look like.
+ * <p>
+ * This annotation is silently ignored unless the VM that runs the compiler (or eclipse) is started with {@code -Dlombok.debug}.
  */
 @Target({ElementType.CONSTRUCTOR, ElementType.FIELD, ElementType.LOCAL_VARIABLE, ElementType.METHOD, ElementType.TYPE})
 @Retention(RetentionPolicy.SOURCE)

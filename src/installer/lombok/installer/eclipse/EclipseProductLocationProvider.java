@@ -213,6 +213,8 @@ public class EclipseProductLocationProvider implements IdeLocationProvider {
 		dirs.add(new File("/usr/bin/"));
 		dirs.add(new File("/usr/local/bin/"));
 		dirs.add(new File(System.getProperty("user.home", "."), "bin/"));
+		dirs.add(new File("/var/lib/flatpak/app/org.eclipse.Java/current/active/files/eclipse/"));
+		dirs.add(new File(System.getProperty("user.home", "."), ".local/share/flatpak/app/org.eclipse.Java/current/active/files/eclipse/"));
 		return dirs;
 	}
 	
@@ -245,7 +247,7 @@ public class EclipseProductLocationProvider implements IdeLocationProvider {
 	private List<String> getSourceDirsOnWindowsWithDriveLetters() {
 		List<String> driveLetters = asList("C");
 		try {
-			driveLetters = OsUtils.getDrivesOnWindows();
+//			driveLetters = OsUtils.getDrivesOnWindows();
 		} catch (Throwable ignore) {
 			ignore.printStackTrace();
 		}
