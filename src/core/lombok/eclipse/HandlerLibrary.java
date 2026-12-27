@@ -39,6 +39,7 @@ import lombok.Lombok;
 import lombok.core.AnnotationValues;
 import lombok.core.AnnotationValues.AnnotationValueDecodeFail;
 import lombok.core.configuration.ConfigurationKeysLoader;
+import lombok.core.debug.DebugHandlers;
 import lombok.core.HandlerPriority;
 import lombok.core.SpiLoadUtil;
 import lombok.core.TypeLibrary;
@@ -161,6 +162,7 @@ public class HandlerLibrary {
 		try {
 			for (EclipseAnnotationHandler<?> handler : SpiLoadUtil.findServices(EclipseAnnotationHandler.class, EclipseAnnotationHandler.class.getClassLoader())) {
 				try {
+					if (DebugHandlers.shouldSkip(handler.getClass())) continue;
 					Class<? extends Annotation> annotationClass = handler.getAnnotationHandledByThisHandler();
 					AnnotationHandlerContainer<?> container = new AnnotationHandlerContainer(handler, annotationClass);
 					String annotationClassName = container.annotationClass.getName().replace("$", ".");
@@ -181,6 +183,7 @@ public class HandlerLibrary {
 	private static void loadVisitorHandlers(HandlerLibrary lib) {
 		try {
 			for (EclipseASTVisitor visitor : SpiLoadUtil.findServices(EclipseASTVisitor.class, EclipseASTVisitor.class.getClassLoader())) {
+				if (DebugHandlers.shouldSkip(visitor.getClass())) continue;
 				lib.visitorHandlers.add(new VisitorContainer(visitor));
 			}
 		} catch (Throwable t) {

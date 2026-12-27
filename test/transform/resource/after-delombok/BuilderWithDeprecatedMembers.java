@@ -64,13 +64,13 @@ public class BuilderWithDeprecatedMembers {
 		public BuilderWithDeprecatedMembers build() {
 			java.util.List<String> strings;
 			switch (this.strings == null ? 0 : this.strings.size()) {
-			case 0: 
+			case 0:
 				strings = java.util.Collections.emptyList();
 				break;
-			case 1: 
+			case 1:
 				strings = java.util.Collections.singletonList(this.strings.get(0));
 				break;
-			default: 
+			default:
 				strings = java.util.Collections.unmodifiableList(new java.util.ArrayList<String>(this.strings));
 			}
 			return new BuilderWithDeprecatedMembers(this.both, strings);

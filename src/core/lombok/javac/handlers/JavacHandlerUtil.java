@@ -375,7 +375,7 @@ public class JavacHandlerUtil {
 		}
 		return maker.Annotation(genJavaLangTypeRef(field, "Deprecated"), args);
 	}
-	
+
 	public static CheckerFrameworkVersion getCheckerFrameworkVersion(JavacNode node) {
 		CheckerFrameworkVersion cfv = node.getAst().readConfiguration(ConfigurationKeys.CHECKER_FRAMEWORK);
 		return cfv == null ? CheckerFrameworkVersion.NONE : cfv;
