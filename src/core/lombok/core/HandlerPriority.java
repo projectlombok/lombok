@@ -45,4 +45,10 @@ public @interface HandlerPriority {
 	 * <strong>DO NOT USE THIS</strong> unless someone has been crowding out the numbers and there's no room left.
 	 */
 	int subValue() default 0;
+	
+	/**
+	 * Marks a handler as useful only for debugging lombok itself. Such handlers are not registered, and thus don't introduce an additional priority level,
+	 * unless the VM is started with {@code -Dlombok.debug}.
+	 */
+	boolean debug() default false;
 }

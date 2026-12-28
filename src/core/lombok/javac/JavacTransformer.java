@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2009-2019 The Project Lombok Authors.
+ * Copyright (C) 2009-2026 The Project Lombok Authors.
  * 
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -62,6 +62,7 @@ public class JavacTransformer {
 		}
 		JavacAST.ErrorLog errorLog = JavacAST.ErrorLog.create(messager, context);
 		for (JCCompilationUnit unit : compilationUnits) {
+			if (!handlers.mightHaveWorkAt(unit, priority)) continue;
 			if (!Boolean.TRUE.equals(LombokConfiguration.read(ConfigurationKeys.LOMBOK_DISABLE, JavacAST.getAbsoluteFileLocation(unit)))) {
 				JavacAST ast = new JavacAST(errorLog, context, unit, cleanup);
 				ast.traverse(new AnnotationVisitor(priority));
