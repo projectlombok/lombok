@@ -32,6 +32,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
+import java.lang.annotation.ElementType;
+
 import lombok.AccessLevel;
 import lombok.ConfigurationKeys;
 import lombok.experimental.Accessors;
@@ -249,7 +251,7 @@ public class HandleGetter extends JavacAnnotationHandler<Getter> {
 		List<JCExpression> throwsClauses = List.nil();
 		JCExpression annotationMethodDefaultValue = null;
 		
-		List<JCAnnotation> copyableAnnotations = findCopyableAnnotations(field);
+		List<JCAnnotation> copyableAnnotations = findCopyableAnnotations(field, ElementType.METHOD);
 
 		// Copying Jackson annotations is required for fluent accessors (otherwise Jackson would not find the accessor).
 		boolean fluent = accessors.isExplicit("fluent");

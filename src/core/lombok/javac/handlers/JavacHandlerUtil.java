@@ -28,6 +28,8 @@ import static lombok.javac.JavacAugments.JCTree_generatedNode;
 import static lombok.javac.JavacAugments.JCTree_keepPosition;
 
 import java.lang.annotation.Annotation;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Target;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -1751,7 +1753,7 @@ public class JavacHandlerUtil {
 	/**
 	 * Searches the given field node for annotations and returns each one that is 'copyable' (either via configuration or from the base list).
 	 */
-	public static List<JCAnnotation> findCopyableAnnotations(JavacNode node) {
+	public static List<JCAnnotation> findCopyableAnnotations(JavacNode node, ElementType copyTo) {
 		java.util.List<TypeName> configuredCopyable = node.getAst().readConfiguration(ConfigurationKeys.COPYABLE_ANNOTATIONS);
 		
 		ListBuffer<JCAnnotation> result = new ListBuffer<JCAnnotation>();
@@ -1761,18 +1763,116 @@ public class JavacHandlerUtil {
 				String annotationTypeName = getTypeName(annotation.annotationType);
 				boolean match = false;
 				for (TypeName cn : configuredCopyable) if (cn != null && typeMatches(cn.toString(), node, annotationTypeName)) {
-					result.append(annotation);
 					match = true;
 					break;
 				}
 				if (!match) for (String bn : BASE_COPYABLE_ANNOTATIONS) if (typeMatches(bn, node, annotationTypeName)) {
-					result.append(annotation);
+					match = true;
 					break;
 				}
+				if (match && annotationCanBeCopiedTo(node, annotation, copyTo)) result.append(annotation);
 			}
 		}
 
 		return copyAnnotations(result.toList(), node.getTreeMaker());
+	}
+	
+	public static boolean annotationCanBeCopiedTo(JavacNode node, JCAnnotation annotation, ElementType copyTo) {
+		ElementType[] declaredTargets = getDeclaredAnnotationTargets(node, annotation.annotationType);
+		return annotationIsApplicableTo(declaredTargets, copyTo);
+	}
+	
+	private static ElementType[] getDeclaredAnnotationTargets(JavacNode node, JCTree annotationTypeTree) {
+		JavacNode localDecl = findLocalAnnotationDeclaration(node, annotationTypeTree);
+		if (localDecl != null) return readDeclaredTargetsFromAnnotationDeclaration(localDecl);
+		
+		String fqn = resolveFqnForTypeReference(node, annotationTypeTree);
+		return getDeclaredAnnotationTargetsFromFqn(fqn);
+	}
+	
+	private static JavacNode findLocalAnnotationDeclaration(JavacNode node, JCTree annotationTypeTree) {
+		String typeName = getTypeName(annotationTypeTree);
+		if (typeName == null) return null;
+		int idx = typeName.lastIndexOf('.');
+		String simpleName = idx == -1 ? typeName : typeName.substring(idx + 1);
+		return findTopLevelOrNestedTypeByName(node.top(), simpleName);
+	}
+	
+	private static JavacNode findTopLevelOrNestedTypeByName(JavacNode from, String simpleName) {
+		for (JavacNode child : from.down()) {
+			if (child.getKind() == Kind.TYPE) {
+				if (simpleName.equals(child.getName())) {
+					JCClassDecl cd = (JCClassDecl) child.get();
+					if ((cd.mods.flags & Flags.ANNOTATION) != 0) return child;
+				}
+				JavacNode inners = findTopLevelOrNestedTypeByName(child, simpleName);
+				if (inners != null) return inners;
+			}
+		}
+		return null;
+	}
+	
+	private static ElementType[] readDeclaredTargetsFromAnnotationDeclaration(JavacNode annotationTypeNode) {
+		for (JavacNode child : annotationTypeNode.down()) {
+			if (child.getKind() == Kind.ANNOTATION && annotationTypeMatches(Target.class, child)) {
+				return parseTargetAnnotationValues((JCAnnotation) child.get());
+			}
+		}
+		return ANNOTATION_HAS_NO_TARGET_META;
+	}
+	
+	private static ElementType[] parseTargetAnnotationValues(JCAnnotation targetAnnotation) {
+		ListBuffer<ElementType> targets = new ListBuffer<ElementType>();
+		for (JCExpression arg : targetAnnotation.args) {
+			JCExpression expr;
+			if (arg instanceof JCAssign) expr = ((JCAssign) arg).rhs;
+			else expr = arg;
+			if (expr instanceof JCNewArray) {
+				for (JCExpression inner : ((JCNewArray) expr).elems) {
+					ElementType et = parseElementTypeExpression(inner);
+					if (et != null) targets.append(et);
+				}
+			} else {
+				ElementType et = parseElementTypeExpression(expr);
+				if (et != null) targets.append(et);
+			}
+		}
+		if (targets.isEmpty()) return ANNOTATION_HAS_NO_TARGET_META;
+		List<ElementType> targetList = targets.toList();
+		ElementType[] arr = new ElementType[targetList.length()];
+		int i = 0;
+		for (ElementType et : targetList) arr[i++] = et;
+		return arr;
+	}
+	
+	private static ElementType parseElementTypeExpression(JCExpression expr) {
+		String s = expr.toString();
+		int lastDot = s.lastIndexOf('.');
+		if (lastDot != -1) s = s.substring(lastDot + 1);
+		try {
+			return ElementType.valueOf(s);
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
+	}
+	
+	private static String resolveFqnForTypeReference(JavacNode node, JCTree typeNode) {
+		String typeName = getTypeName(typeNode);
+		if (typeName == null || typeName.isEmpty()) return null;
+		if (typeName.indexOf('.') != -1) return typeName;
+		
+		if (findTopLevelOrNestedTypeByName(node.top(), typeName) != null) {
+			String pkg = node.getPackageDeclaration();
+			return (pkg == null || pkg.isEmpty()) ? typeName : pkg + "." + typeName;
+		}
+		
+		String fromImport = node.getImportList().getFullyQualifiedNameForSimpleNameNoAliasing(typeName);
+		if (fromImport != null) return fromImport;
+		
+		String pkg = node.getPackageDeclaration();
+		if (pkg != null && !pkg.isEmpty()) return pkg + "." + typeName;
+		
+		return typeName;
 	}
 	
 	/**

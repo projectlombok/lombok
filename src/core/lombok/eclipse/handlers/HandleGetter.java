@@ -32,6 +32,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import java.lang.annotation.ElementType;
+
 import lombok.AccessLevel;
 import lombok.ConfigurationKeys;
 import lombok.experimental.Accessors;
@@ -286,7 +288,7 @@ public class HandleGetter extends EclipseAnnotationHandler<Getter> {
 			
 			method.annotations = copyAnnotations(source,
 				onMethod.toArray(new Annotation[0]),
-				findCopyableAnnotations(fieldNode),
+				findCopyableAnnotations(fieldNode, ElementType.METHOD),
 				findCopyableToGetterAnnotations(fieldNode, fluent),
 				findDelegatesAndMarkAsHandled(fieldNode),
 				checkerFramework,

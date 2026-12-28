@@ -25,6 +25,7 @@ import static lombok.javac.Javac.*;
 import static lombok.core.handlers.HandlerUtil.*;
 import static lombok.javac.handlers.JavacHandlerUtil.*;
 
+import java.lang.annotation.ElementType;
 import java.util.Collection;
 
 import lombok.AccessLevel;
@@ -238,7 +239,7 @@ public class HandleSetter extends JavacAnnotationHandler<Setter> {
 		JCAssign assign = treeMaker.Assign(fieldRef, treeMaker.Ident(paramName));
 		
 		ListBuffer<JCStatement> statements = new ListBuffer<JCStatement>();
-		List<JCAnnotation> copyableAnnotations = findCopyableAnnotations(field);
+		List<JCAnnotation> copyableAnnotations = findCopyableAnnotations(field, ElementType.PARAMETER);
 		
 		Name methodName = field.toName(setterName);
 		List<JCAnnotation> annsOnParam = copyAnnotations(onParam, treeMaker).appendList(copyableAnnotations);

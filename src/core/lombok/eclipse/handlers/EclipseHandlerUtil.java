@@ -26,6 +26,8 @@ import static lombok.eclipse.EcjAugments.*;
 import static lombok.eclipse.Eclipse.*;
 import static lombok.eclipse.handlers.EclipseHandlerUtil.EclipseReflectiveMembers.*;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Target;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -810,7 +812,7 @@ public class EclipseHandlerUtil {
 	/**
 	 * Searches the given field node for annotations and returns each one that is 'copyable' (either via configuration or from the base list).
 	 */
-	public static Annotation[] findCopyableAnnotations(EclipseNode node) {
+	public static Annotation[] findCopyableAnnotations(EclipseNode node, ElementType copyTo) {
 		List<Annotation> result = new ArrayList<Annotation>();
 		List<TypeName> configuredCopyable = node.getAst().readConfiguration(ConfigurationKeys.COPYABLE_ANNOTATIONS);
 		for (EclipseNode child : node.down()) {
@@ -821,17 +823,122 @@ public class EclipseHandlerUtil {
 			boolean match = false;
 			if (typeRef != null && typeRef.getTypeName() != null) {
 				for (TypeName cn : configuredCopyable) if (cn != null && typeMatches(cn.toString(), node, typeRef)) {
-					result.add(annotation);
 					match = true;
 					break;
 				}
 				if (!match) for (String bn : BASE_COPYABLE_ANNOTATIONS) if (typeMatches(bn, node, typeRef)) {
-					result.add(annotation);
+					match = true;
 					break;
 				}
+				if (match && annotationCanBeCopiedTo(node, annotation, copyTo)) result.add(annotation);
 			}
 		}
 		return result.toArray(EMPTY_ANNOTATIONS_ARRAY);
+	}
+	
+	public static boolean annotationCanBeCopiedTo(EclipseNode node, Annotation annotation, ElementType copyTo) {
+		ElementType[] declaredTargets = getDeclaredAnnotationTargets(node, annotation.type);
+		return annotationIsApplicableTo(declaredTargets, copyTo);
+	}
+	
+	private static ElementType[] getDeclaredAnnotationTargets(EclipseNode node, TypeReference annotationTypeRef) {
+		EclipseNode localDecl = findLocalAnnotationDeclaration(node, annotationTypeRef);
+		if (localDecl != null) return readDeclaredTargetsFromAnnotationDeclaration(localDecl);
+		
+		String fqn = resolveFqnForTypeReference(node, annotationTypeRef);
+		return getDeclaredAnnotationTargetsFromFqn(fqn);
+	}
+	
+	private static EclipseNode findLocalAnnotationDeclaration(EclipseNode node, TypeReference annotationTypeRef) {
+		char[][] typeName = annotationTypeRef.getTypeName();
+		if (typeName == null || typeName.length == 0) return null;
+		char[] simpleName = typeName[typeName.length - 1];
+		return findTypeBySimpleName(node.top(), simpleName);
+	}
+	
+	private static EclipseNode findTypeBySimpleName(EclipseNode from, char[] simpleName) {
+		for (EclipseNode child : from.down()) {
+			if (child.getKind() == Kind.TYPE) {
+				TypeDeclaration td = (TypeDeclaration) child.get();
+				if (CharOperation.equals(td.name, simpleName) && (td.modifiers & ClassFileConstants.AccAnnotation) != 0) return child;
+				EclipseNode found = findTypeBySimpleName(child, simpleName);
+				if (found != null) return found;
+			}
+		}
+		return null;
+	}
+	
+	private static ElementType[] readDeclaredTargetsFromAnnotationDeclaration(EclipseNode annotationTypeNode) {
+		for (EclipseNode child : annotationTypeNode.down()) {
+			if (child.getKind() == Kind.ANNOTATION && annotationTypeMatches(Target.class, child)) {
+				return parseTargetAnnotationValues((Annotation) child.get());
+			}
+		}
+		return ANNOTATION_HAS_NO_TARGET_META;
+	}
+	
+	private static ElementType[] parseTargetAnnotationValues(Annotation targetAnnotation) {
+		List<ElementType> targets = new ArrayList<ElementType>();
+		if (targetAnnotation instanceof SingleMemberAnnotation) {
+			addElementTypeFromExpression(targets, ((SingleMemberAnnotation) targetAnnotation).memberValue);
+		} else if (targetAnnotation instanceof NormalAnnotation) {
+			for (MemberValuePair pair : ((NormalAnnotation) targetAnnotation).memberValuePairs) {
+				addElementTypeFromExpression(targets, pair.value);
+			}
+		}
+		if (targets.isEmpty()) return ANNOTATION_HAS_NO_TARGET_META;
+		return targets.toArray(new ElementType[0]);
+	}
+	
+	private static void addElementTypeFromExpression(List<ElementType> targets, Expression expr) {
+		if (expr instanceof ArrayInitializer) {
+			for (Expression inner : ((ArrayInitializer) expr).expressions) addElementTypeFromExpression(targets, inner);
+		} else {
+			ElementType et = parseElementTypeExpression(expr);
+			if (et != null) targets.add(et);
+		}
+	}
+	
+	private static ElementType parseElementTypeExpression(Expression expr) {
+		if (expr instanceof FieldReference) {
+			char[] name = ((FieldReference) expr).token;
+			try {
+				return ElementType.valueOf(new String(name));
+			} catch (IllegalArgumentException e) {
+				return null;
+			}
+		}
+		if (expr instanceof QualifiedNameReference) {
+			char[][] tokens = ((QualifiedNameReference) expr).tokens;
+			if (tokens != null && tokens.length > 0) {
+				try {
+					return ElementType.valueOf(new String(tokens[tokens.length - 1]));
+				} catch (IllegalArgumentException e) {
+					return null;
+				}
+			}
+		}
+		return null;
+	}
+	
+	private static String resolveFqnForTypeReference(EclipseNode node, TypeReference typeRef) {
+		char[][] typeName = typeRef.getTypeName();
+		if (typeName == null || typeName.length == 0) return null;
+		if (typeName.length > 1) return new String(CharOperation.concatWith(typeName, '.'));
+		
+		char[] simpleName = typeName[0];
+		if (findTypeBySimpleName(node.top(), simpleName) != null) {
+			String pkg = node.getPackageDeclaration();
+			return (pkg == null || pkg.isEmpty()) ? new String(simpleName) : pkg + "." + new String(simpleName);
+		}
+		
+		String fromImport = node.getImportList().getFullyQualifiedNameForSimpleNameNoAliasing(new String(simpleName));
+		if (fromImport != null) return fromImport;
+		
+		String pkg = node.getPackageDeclaration();
+		if (pkg != null && !pkg.isEmpty()) return pkg + "." + new String(simpleName);
+		
+		return new String(simpleName);
 	}
 	
 	/**

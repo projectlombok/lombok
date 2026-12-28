@@ -26,6 +26,7 @@ import static lombok.core.handlers.HandlerUtil.*;
 import static lombok.javac.Javac.*;
 import static lombok.javac.handlers.JavacHandlerUtil.*;
 
+import java.lang.annotation.ElementType;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -185,7 +186,7 @@ public class HandleSuperBuilder extends JavacAnnotationHandler<SuperBuilder> {
 			bfd.rawName = fd.name;
 			bfd.name = removePrefixFromField(fieldNode);
 			bfd.builderFieldName = bfd.name;
-			bfd.annotations = findCopyableAnnotations(fieldNode);
+			bfd.annotations = findCopyableAnnotations(fieldNode, ElementType.PARAMETER);
 			bfd.type = fd.vartype;
 			bfd.singularData = getSingularData(fieldNode, annInstance.setterPrefix());
 			bfd.originalFieldNode = fieldNode;

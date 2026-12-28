@@ -21,6 +21,8 @@
  */
 package lombok.core.handlers;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Target;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -1066,5 +1068,39 @@ public class HandlerUtil {
 	
 	public static void decrementRunningInTest() {
 		if (inTest.decrementAndGet() < 0) throw new IllegalStateException();
+	}
+	
+	/** Empty array means: annotation type was found, but it has no {@code @Target} meta-annotation. */
+	public static final ElementType[] ANNOTATION_HAS_NO_TARGET_META = new ElementType[0];
+	
+	/**
+	 * Returns {@code true} if an annotation with the given declared targets should be copied onto generated code
+	 * for the given {@code copyTo} location.
+	 * 
+	 * @param declaredTargets {@code null} if unknown; {@link #ANNOTATION_HAS_NO_TARGET_META} if the annotation type has no {@code @Target}.
+	 */
+	public static boolean annotationIsApplicableTo(ElementType[] declaredTargets, ElementType copyTo) {
+		if (declaredTargets == null) return true;
+		if (declaredTargets.length == 0) return copyTo != ElementType.TYPE_PARAMETER;
+		for (ElementType declaredTarget : declaredTargets) {
+			if (declaredTarget == copyTo) return true;
+		}
+		return false;
+	}
+	
+	/**
+	 * Reads the {@code @Target} meta-annotation from the named annotation type, using the current classpath.
+	 * Returns {@link #ANNOTATION_HAS_NO_TARGET_META} if the type has no {@code @Target}, and {@code null} if the type cannot be loaded.
+	 */
+	public static ElementType[] getDeclaredAnnotationTargetsFromFqn(String fqn) {
+		if (fqn == null || fqn.isEmpty()) return null;
+		try {
+			Class<?> c = Class.forName(fqn);
+			Target target = c.getAnnotation(Target.class);
+			if (target == null) return ANNOTATION_HAS_NO_TARGET_META;
+			return target.value();
+		} catch (Throwable t) {
+			return null;
+		}
 	}
 }
