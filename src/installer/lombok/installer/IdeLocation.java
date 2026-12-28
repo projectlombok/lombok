@@ -30,7 +30,7 @@ import lombok.patcher.ClassRootFinder;
 /**
  * Represents a location that contains an IDE.
  */
-public abstract class IdeLocation {
+public abstract class IdeLocation implements Comparable<IdeLocation> {
 	/** Toggling the 'selected' checkbox in the GUI is tracked via this boolean */
 	boolean selected = true;
 	
@@ -52,6 +52,18 @@ public abstract class IdeLocation {
 		return getName();
 	}
 	
+	@Override
+	public int compareTo(IdeLocation other) {
+		// put the IDE's that are missing lombok first
+		boolean thisHasLombok = hasLombok();
+		boolean otherHasLombok = other.hasLombok();
+		if (thisHashLombok == otherHasLombok) {
+			// tiebreak: sort IDE's descending
+			return other.getName().compareTo(getName())
+		}
+		return thisHasLombok ? 1 : -1;
+	}
+
 	/**
 	 * Returns a full path to the provided file.
 	 * Returns the canonical path, unless that is not available, in which case it returns the absolute path.

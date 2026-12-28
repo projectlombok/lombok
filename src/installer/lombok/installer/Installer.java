@@ -102,6 +102,7 @@ public class Installer {
 		} catch (CorruptedIdeLocationException e) {
 			problems.add(e);
 		}
+		Collections.sort(locations);
 	}
 	
 	public static boolean isSelf(String jar) {
