@@ -6,7 +6,10 @@ Lombok Changelog
 * PERFORMANCE: Several performance enhancements, especially when files don't contain any lombok annotations.
 * BUGFIX: `@SuperBuilder` now works properly when your class names contain non-ASCII characters. [#3857](https://github.com/projectlombok/lombok/issues/4070)
 * BUGFIX: `import lombok.*;` together with a `var` local no longer crashes javac on JDK 27. [#4082](https://github.com/projectlombok/lombok/issues/4082)
+* PLATFORM: Language Server (such as VSCode): the language server process no longer keeps every compiled file in memory. [#4116](https://github.com/projectlombok/lombok/issues/4116)
 * BUGFIX: `@Delegate` no longer crashes the Eclipse 4.42 (ECJ 3.47) build with `NoSuchMethodError: MethodBinding.isDefaultAbstract()`. [#4108](https://github.com/projectlombok/lombok/issues/4108)
+* BUGFIX: `lombok.config` is no longer intermittently ignored by the Language Server (relevant to VSCode). [#4058](https://github.com/projectlombok/lombok/issues/4058)
+* BUGFIX: When `@ExtensionMethod` pulls in a method whose return type has type parameters in it, the behaviour of ecj and javac would differ, with ecj falling back to overly broad resolution. [#4060](https://github.com/projectlombok/lombok/issues/4060)
 
 ### v1.18.48 (September 1st, 2026)
 * BREAKING CHANGE/BUGFIX: `@Builder(builderClassName = "Builder")` now generates an error, because the type names collide. [#3857](https://github.com/projectlombok/lombok/issues/3857)  (found after release)
