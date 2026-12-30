@@ -1331,8 +1331,12 @@ public class EclipseHandlerUtil {
 	 */
 	public static <A extends java.lang.annotation.Annotation> AnnotationValues<A>
 		createAnnotation(Class<A> type, final EclipseNode annotationNode) {
+		return createAnnotation(type, (Annotation) annotationNode.get(), annotationNode);
+	}
+	
+	private static <A extends java.lang.annotation.Annotation> AnnotationValues<A>
+		createAnnotation(Class<A> type, final Annotation annotation, final EclipseNode annotationNode) {
 		
-		final Annotation annotation = (Annotation) annotationNode.get();
 		Map<String, AnnotationValue> values = new HashMap<String, AnnotationValue>();
 		
 		MemberValuePair[] memberValuePairs = annotation.memberValuePairs();
@@ -1354,7 +1358,19 @@ public class EclipseHandlerUtil {
 			if (expressions != null) for (Expression ex : expressions) {
 				raws.add(ex.toString()); 
 				expressionValues.add(ex);
-				guesses.add(calculateValue(ex));
+				if (ex instanceof Annotation) {
+					Class<?> nestedType = nestedAnnotationType(type, mName);
+					if (nestedType != null) {
+						@SuppressWarnings("unchecked")
+						Class<? extends java.lang.annotation.Annotation> nestedAnnotationType =
+							(Class<? extends java.lang.annotation.Annotation>) nestedType;
+						guesses.add(createAnnotation(nestedAnnotationType, (Annotation) ex, annotationNode));
+					} else {
+						guesses.add(calculateValue(ex));
+					}
+				} else {
+					guesses.add(calculateValue(ex));
+				}
 			}
 			
 			final Expression[] exprs = expressions;
@@ -1403,6 +1419,16 @@ public class EclipseHandlerUtil {
 		}
 		
 		return new AnnotationValues<A>(type, values, annotationNode);
+	}
+	
+		private static Class<?> nestedAnnotationType(Class<?> type, String methodName) {
+		try {
+			Class<?> returnType = type.getMethod(methodName).getReturnType();
+			if (returnType.isArray()) returnType = returnType.getComponentType();
+			return returnType.isAnnotation() ? returnType : null;
+		} catch (NoSuchMethodException e) {
+			return null;
+		}
 	}
 	
 	/**
