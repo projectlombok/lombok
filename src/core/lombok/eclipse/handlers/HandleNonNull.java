@@ -58,6 +58,7 @@ import org.eclipse.jdt.internal.compiler.ast.TryStatement;
 import org.eclipse.jdt.internal.compiler.ast.TypeDeclaration;
 import org.eclipse.jdt.internal.compiler.ast.TypeReference;
 import org.eclipse.jdt.internal.compiler.classfmt.ClassFileConstants;
+import org.eclipse.jdt.internal.compiler.lookup.ClassScope;
 
 import lombok.ConfigurationKeys;
 import lombok.NonNull;
@@ -380,6 +381,16 @@ public class HandleNonNull extends EclipseAnnotationHandler<NonNull> {
 			newStatements[skipOver] = nullCheck;
 			declaration.statements = newStatements;
 		}
+		resolveIfAlreadyResolved(declaration, nullCheck);
+	}
+	
+	private static void resolveIfAlreadyResolved(AbstractMethodDeclaration declaration, Statement nullCheck) {
+		if (declaration.scope == null) return;
+		ClassScope classScope = declaration.scope.classScope();
+		if (classScope == null) return;
+		TypeDeclaration type = classScope.referenceContext;
+		if (type == null || (type.bits & ASTNode.IsAnonymousType) == 0 || type.binding == null) return;
+		nullCheck.resolve(declaration.scope);
 	}
 	
 	public boolean isNullCheck(Statement stat) {
